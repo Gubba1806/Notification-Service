@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get Real FCM Token</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+            background: #f0fdf4;
+            color: #166534;
+        }
+
+        input,
+        textarea,
+        button {
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #bbf7d0;
+        }
+
+        button {
+            background: #16a34a;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #15803d;
+        }
+
+        code {
+            background: #dcfce7;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>📟 Get Real FCM Token</h1>
+    <p>To test real push notifications, you need a valid Token from Google. Use this tool.</p>
+
+    <h3>1. Paste Firebase Config (Client SDK)</h3>
+    <textarea id="firebaseConfig" rows="8" placeholder='{ "apiKey": "...", "authDomain": "...", ... }'></textarea>
+    <small>Go to Firebase Console -> Project Settings -> General -> Your Apps (Web) -> Config</small>
+
+    <h3>2. Paste VAPID Key (Web Push Certificate)</h3>
+    <input type="text" id="vapidKey"
+        placeholder="Get this from Project Settings -> Cloud Messaging -> Web Configuration">
+
+    <button onclick="getToken()">Get Token</button>
+
+    <h3>3. Copy Your Token</h3>
+    <textarea id="tokenOutput" rows="4" readonly></textarea>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js"></script>
+
+    <script>
+        async function getToken() {
+            const configStr = document.getElementById('firebaseConfig').value;
+            const vapidKey = document.getElementById('vapidKey').value;
+
+            if (!configStr || !vapidKey) return alert('Please fill in Config and VAPID Key');
+
+            try {
+                const firebaseConfig = JSON.parse(configStr);
+                firebase.initializeApp(firebaseConfig);
+                const messaging = firebase.messaging();
+
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') return alert('Permission denied');
+
+                const currentToken = await messaging.getToken({ vapidKey });
+                if (currentToken) {
+                    document.getElementById('tokenOutput').value = currentToken;
+                } else {
+                    alert('No registration token available. Request permission to generate one.');
+                }
+            } catch (err) {
+                console.error('An error occurred while retrieving token. ', err);
+                alert('Error: ' + err.message);
+            }
+        }
+    </script>
+</body>
+
+</html>

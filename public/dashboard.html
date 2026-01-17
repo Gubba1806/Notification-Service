@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notification Service | Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.2) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(34, 197, 94, 0.1) 0%, transparent 40%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            margin-top: 0;
+            font-weight: 600;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: #e2e8f0;
+        }
+
+        /* Status List */
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.05);
+            color: #94a3b8;
+        }
+
+        .badge.online {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+        }
+
+        .badge.offline {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+
+        /* Form */
+        label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            font-family: inherit;
+            margin-bottom: 1rem;
+            box-sizing: border-box;
+            transition: all 0.2s;
+        }
+
+        .checkbox-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 0;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+
+        .checkbox-label input {
+            width: auto;
+            margin: 0;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        button {
+            background: var(--primary);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #4f46e5;
+        }
+
+        button:disabled {
+            opacity: 0.7;
+            cursor: wait;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #ffffff;
+            color: #0f172a;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+
+        .toast.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <!-- System Status -->
+        <div class="card">
+            <h2>System Health</h2>
+            <div class="status-list" id="statusList">
+                <div class="status-item"><span>Redis</span> <span class="badge" id="status-redis">Checking...</span>
+                </div>
+                <div class="status-item"><span>Kafka</span> <span class="badge" id="status-kafka">Checking...</span>
+                </div>
+                <div class="status-item"><span>Postgres (Main)</span> <span class="badge"
+                        id="status-postgres_main">Checking...</span></div>
+                <div class="status-item"><span>Postgres (Prefs)</span> <span class="badge"
+                        id="status-postgres_prefs">Checking...</span></div>
+                <div class="status-item"><span>Postgres (Sched)</span> <span class="badge"
+                        id="status-postgres_sched">Checking...</span></div>
+                <div class="status-item"><span>Postgres (Orders)</span> <span class="badge"
+                        id="status-postgres_orders">Checking...</span></div>
+            </div>
+            <div style="margin-top: 20px; font-size: 0.8rem; color: #64748b; text-align: center;">
+                Last updated: <span id="last-updated">-</span>
+            </div>
+        </div>
+
+        <!-- Order Mockup -->
+        <div class="card">
+            <h2>Place Mock Order</h2>
+            <form id="orderForm">
+                <label>User ID</label>
+                <input type="text" id="userId" value="user_123" placeholder="e.g. user_123">
+
+                <label>Notification Channels</label>
+                <div class="checkbox-group">
+                    <label class="checkbox-label"><input type="checkbox" name="channel" value="email" checked>
+                        Email</label>
+                    <label class="checkbox-label"><input type="checkbox" name="channel" value="sms"> SMS</label>
+                    <label class="checkbox-label"><input type="checkbox" name="channel" value="push"> Push</label>
+                </div>
+                <!-- <select id="channel"> ... removed ... </select> -->
+
+                <div id="email-input-group">
+                    <label>Email Address</label>
+                    <input type="email" id="email" placeholder="user@example.com" value="gubbaakash18@gmail.com">
+                </div>
+
+                <div id="sms-input-group" style="display:none;">
+                    <label>Phone Number</label>
+                    <input type="tel" id="phone" placeholder="+9199..." value="+919948032980">
+                </div>
+
+                <div id="push-input-group" style="display:none;">
+                    <label>Device Token</label>
+                    <input type="text" id="pushToken" placeholder="Device Token" value="test-device-token">
+                    <small style="color: #94a3b8; font-size: 0.8em;">* Use <b>test-device-token</b> to simulate a
+                        success.</small>
+                </div>
+
+                <label>Item Name</label>
+                <input type="text" id="item" value="Premium Headphones" placeholder="Product Name">
+
+                <label>Amount ($)</label>
+                <input type="number" id="amount" value="299">
+
+                <button type="submit">Place Order & Notify</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Order placed successfully!</div>
+
+    <script>
+        // System Status Polling
+        async function updateStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+
+                updateBadge('status-redis', data.redis);
+                updateBadge('status-kafka', data.kafka);
+                updateBadge('status-postgres_main', data.postgres_main);
+                updateBadge('status-postgres_prefs', data.postgres_prefs);
+                updateBadge('status-postgres_sched', data.postgres_sched);
+                updateBadge('status-postgres_orders', data.postgres_orders);
+
+                document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+            } catch (e) {
+                console.error("Status check failed", e);
+            }
+        }
+
+        function updateBadge(id, status) {
+            const el = document.getElementById(id);
+            el.textContent = status;
+            el.className = 'badge ' + (status === 'Online' ? 'online' : (status === 'Offline' ? 'offline' : ''));
+        }
+
+        setInterval(updateStatus, 3000);
+        updateStatus();
+
+        // Toggle Inputs
+        function toggleInputs() {
+            const channels = Array.from(document.querySelectorAll('input[name="channel"]:checked')).map(cb => cb.value);
+            document.getElementById('email-input-group').style.display = channels.includes('email') ? 'block' : 'none';
+            document.getElementById('sms-input-group').style.display = channels.includes('sms') ? 'block' : 'none';
+            document.getElementById('push-input-group').style.display = channels.includes('push') ? 'block' : 'none';
+        }
+
+        document.querySelectorAll('input[name="channel"]').forEach(cb => {
+            cb.addEventListener('change', toggleInputs);
+        });
+        toggleInputs(); // Init
+
+        // Submit
+        // Submit
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+
+            try {
+                const channels = Array.from(document.querySelectorAll('input[name="channel"]:checked')).map(cb => cb.value);
+
+                const recipientData = {
+                    email: document.getElementById('email').value,
+                    sms: document.getElementById('phone').value,
+                    push: document.getElementById('pushToken').value
+                };
+
+                const payload = {
+                    userId: document.getElementById('userId').value,
+                    item: document.getElementById('item').value,
+                    amount: Number(document.getElementById('amount').value),
+                    channels: channels,
+                    recipientData: recipientData
+                };
+
+                if (payload.channels.length === 0) {
+                    showToast('Please select at least one channel', true);
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                    return;
+                }
+
+                const res = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    showToast(`Success! Order ${data.orderId} placed.`);
+                } else {
+                    showToast('Error: ' + (data.error || 'Unknown'), true);
+                }
+            } catch (e) {
+                showToast('Network Error', true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        });
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'toast show ' + (isError ? 'error' : '');
+            setTimeout(() => toast.className = 'toast', 3000);
+        }
+    </script>
+</body>
+
+</html>
